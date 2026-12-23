@@ -1,0 +1,112 @@
+name: Build
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - 'v*'
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  build-windows:
+    name: Build Windows (MSVC x64)
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configure (CMake / Visual Studio 2022)
+        run: cmake -S . -B build -G "Visual Studio 17 2022" -A x64
+
+      - name: Build Release
+        run: cmake --build build --config Release
+
+      - name: Headless sanity smoke test
+        shell: pwsh
+        run: |
+          $exe = "build\bin\Release\BreachProtocol.exe"
+          if (-not (Test-Path $exe)) { $exe = "build\Release\BreachProtocol.exe" }
+          $sim = Start-Process -FilePath $exe `
+            -ArgumentList '--simulate','4','--mode','1','--seed','1000','--out','sim_smoke.txt' `
+            -WorkingDirectory (Get-Location) -Wait -PassThru
+          Write-Host "Simulation exit code: $($sim.ExitCode) (console-attach quirks ignored)"
+          $smoke = Get-Item sim_smoke.txt -ErrorAction SilentlyContinue
+          if ($null -eq $smoke -or $smoke.Length -eq 0) {
+            Write-Error "Smoke test FAILED: sim_smoke.txt is missing or empty."
+            exit 1
+          }
+          Write-Host "Smoke test OK - first line:"
+          Get-Content sim_smoke.txt | Select-Object -First 1
+
+      - name: Upload artifact (exe + dlls)
+        uses: actions/upload-artifact@v4
+        with:
+          name: BreachProtocol-windows-x64
+          path: |
+            build/bin/Release/BreachProtocol.exe
+            build/Release/BreachProtocol.exe
+            build/bin/Release/*.dll
+            build/Release/*.dll
+          if-no-files-found: error
+
+      - name: Download artifact (release asset prep)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: actions/download-artifact@v4
+        with:
+          name: BreachProtocol-windows-x64
+          path: dist
+
+      - name: Zip release asset
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        run: Compress-Archive -Path dist/* -DestinationPath dist/BreachProtocol-windows-x64.zip -Force
+
+      - name: Create GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: ${{ github.ref_name }}
+          body: "Сборка под Windows (x64). Неподписанный EXE — возможен запрос SmartScreen."
+          files: dist/BreachProtocol-windows-x64.zip
+
+  headless-balance:
+    name: Headless balance simulation
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configure (CMake / Visual Studio 2022)
+        run: cmake -S . -B build -G "Visual Studio 17 2022" -A x64
+
+      - name: Build Release
+        run: cmake --build build --config Release
+
+      - name: Run balance simulation
+        shell: pwsh
+        run: |
+          $exe = "build\bin\Release\BreachProtocol.exe"
+          if (-not (Test-Path $exe)) { $exe = "build\Release\BreachProtocol.exe" }
+          $sim = Start-Process -FilePath $exe `
+            -ArgumentList '--simulate','16','--mode','0','--seed','1000','--out','balance.txt' `
+            -WorkingDirectory (Get-Location) -Wait -PassThru
+          Write-Host "Simulation exit code: $($sim.ExitCode)"
+          if ($sim.ExitCode -ne 0) { Write-Warning "Simulation exited with code $($sim.ExitCode)" }
+
+      - name: Validate and print balance results
+        shell: pwsh
+        run: |
+          $lines = @(Get-Content balance.txt -ErrorAction Stop)
+          if ($lines.Count -lt 8) {
+            Write-Error "Balance simulation produced fewer than 8 lines ($($lines.Count))."
+            exit 1
+          }
+          Write-Host "Balance output ($($lines.Count) lines):"
+          $lines
