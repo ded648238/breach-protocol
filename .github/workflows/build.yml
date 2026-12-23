@@ -65,7 +65,14 @@ jobs:
       - name: Zip release asset
         if: startsWith(github.ref, 'refs/tags/v')
         shell: pwsh
-        run: Compress-Archive -Path dist/* -DestinationPath dist/BreachProtocol-windows-x64.zip -Force
+        run: |
+          New-Item -ItemType Directory -Force -Path flat | Out-Null
+          Get-ChildItem dist -Recurse -File -Include *.exe,*.dll | Copy-Item -Destination flat
+          if (-not (Test-Path flat/BreachProtocol.exe)) {
+            Write-Error "BreachProtocol.exe not found in downloaded artifact."
+            exit 1
+          }
+          Compress-Archive -Path flat/* -DestinationPath dist/BreachProtocol-windows-x64.zip -Force
 
       - name: Create GitHub Release
         if: startsWith(github.ref, 'refs/tags/v')

@@ -4,6 +4,8 @@
 
 Breach Protocol — это самостоятельная игра, вдохновлённая классическими тактическими шутерами. Команды 5×5 играют за атакующих и защитников: заложите бомбу или обезвредьте её, управляйте экономикой и покупайте оружие между раундами. Весь контент — карты, модели, звуки, текстуры и шрифты — оригинальный или процедурно-генерируемый. Интерфейс полностью на русском языке.
 
+**Скачать:** [последний релиз](../../releases/latest) — `BreachProtocol-windows-x64.zip` с автономным `BreachProtocol.exe` для Windows x64 (без установки и внешних зависимостей).
+
 ## Особенности
 
 - **Один автономный EXE** — без установки, без внешних зависимостей, без сетевых компонентов.
@@ -81,7 +83,7 @@ cmake --build build --config Release
 
 ### CI
 
-GitHub Actions (`.github/workflows/build.yml`) собирает проект на `windows-latest`, публикует zip-артефакт и автоматически создаёт релиз по тегам `v*`.
+GitHub Actions (`.github/workflows/build.yml`) собирает проект на `windows-2022` (Visual Studio 2022, MSVC x64), прогоняет headless-симуляцию, публикует zip-артефакт и автоматически создаёт релиз по тегам `v*`.
 
 ## CLI-флаги
 
@@ -112,7 +114,7 @@ breach-protocol/
 ├── src/               # Исходный код игры (C++17): main, match, world, render, ui, audio, core
 ├── third_party/raylib/ # raylib 6.2 (CMake-совместимые исходники, OpenGL 2.1)
 ├── tools/             # embed_fonts.js — генерация src/embedded_fonts.hpp из assets/fonts
-├── .github/workflows/ # CI: сборка windows-latest + релизы
+├── .github/workflows/ # CI: сборка windows-2022 (MSVC x64), headless-проверки и релизы
 └── CMakeLists.txt     # Конфигурация сборки
 ```
 
