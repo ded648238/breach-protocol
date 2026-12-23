@@ -1,0 +1,23 @@
+# Build output (CMake)
+build/
+
+# IDE / editor
+.vs/
+.vscode/
+CMakeUserPresets.json
+
+# User-specific files
+*.user
+
+# Compilation database
+compile_commands.json
+
+# Profile output
+profile.txt
+
+# Screenshots
+shots/*.png
+
+# OS junk
+Thumbs.db
+Desktop.ini
